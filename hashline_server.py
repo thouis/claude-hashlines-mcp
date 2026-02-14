@@ -128,6 +128,7 @@ def hashline_edit(file_path: str, edits: str) -> str:
 
     parsed: list[tuple[str, int, int, str]] = []  # (type, start, end, content)
     errors: list[str] = []
+    warnings: list[str] = []
 
     for idx, op in enumerate(ops):
         t = op.get("type")
@@ -154,6 +155,9 @@ def hashline_edit(file_path: str, edits: str) -> str:
                     errors.append(f"op {idx}: {err}")
             if s_num > e_num:
                 errors.append(f"op {idx}: start {s_num} > end {e_num}")
+            if content.split("\n") == lines[s_num - 1 : e_num]:
+                warnings.append(f"op {idx}: null edit — content is identical to lines {s_num}..{e_num}")
+                continue
             parsed.append(("replace", s_num, e_num, content))
 
         elif t == "insert_after":
@@ -208,7 +212,7 @@ def hashline_edit(file_path: str, edits: str) -> str:
     # ── Phase 3: apply edits ─────────────────────────────────────────
 
     for t, start, end, content in parsed:
-        new = content.split("\n") if content else []
+        new = content.split("\n")
         if t == "replace":
             lines[start - 1 : end] = new
         elif t == "insert_after":
@@ -222,7 +226,10 @@ def hashline_edit(file_path: str, edits: str) -> str:
         if trailing_newline or lines:
             f.write("\n")
 
-    return f"ok: {len(parsed)} edit(s) applied to {file_path}"
+    msg = f"ok: {len(parsed)} edit(s) applied to {file_path}"
+    if warnings:
+        msg += "\nwarnings:\n" + "\n".join(warnings)
+    return msg
 
 
 if __name__ == "__main__":

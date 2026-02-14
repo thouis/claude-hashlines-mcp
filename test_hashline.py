@@ -177,6 +177,90 @@ def test_multiple_edits_bottom_up():
     print("  multiple edits bottom-up: ok")
 
 
+def test_insert_blank_line():
+    """insert_after with empty content should insert a blank line."""
+    path = make_file("above\nbelow\n")
+    out = hs.hashline_read(path)
+    ref1 = out.split("\n")[0].split("|")[0]
+
+    edits = json.dumps([
+        {"type": "insert_after", "anchor": ref1, "content": ""}
+    ])
+    result = hs.hashline_edit(path, edits)
+    assert result.startswith("ok"), f"Expected ok, got: {result}"
+
+    with open(path) as f:
+        assert f.read() == "above\n\nbelow\n"
+    os.unlink(path)
+    print("  insert blank line: ok")
+
+
+def test_null_edit_warned():
+    """Replacing a line with identical content should warn, not reject."""
+    path = make_file("hello\nworld\n")
+    out = hs.hashline_read(path)
+    ref1 = out.split("\n")[0].split("|")[0]
+
+    edits = json.dumps([
+        {"type": "replace", "start": ref1, "content": "hello"}
+    ])
+    result = hs.hashline_edit(path, edits)
+    assert result.startswith("ok"), f"Expected ok, got: {result}"
+    assert "null edit" in result, f"Expected null edit warning, got: {result}"
+    assert "0 edit(s) applied" in result
+
+    # File should be unchanged
+    with open(path) as f:
+        assert f.read() == "hello\nworld\n"
+    os.unlink(path)
+    print("  null edit warned: ok")
+
+
+def test_null_edit_range_warned():
+    """Replacing a range with identical content should warn, not reject."""
+    path = make_file("a\nb\nc\n")
+    out = hs.hashline_read(path)
+    lines = out.split("\n")
+    ref1 = lines[0].split("|")[0]
+    ref2 = lines[1].split("|")[0]
+
+    edits = json.dumps([
+        {"type": "replace", "start": ref1, "end": ref2, "content": "a\nb"}
+    ])
+    result = hs.hashline_edit(path, edits)
+    assert result.startswith("ok"), f"Expected ok, got: {result}"
+    assert "null edit" in result, f"Expected null edit warning, got: {result}"
+    assert "0 edit(s) applied" in result
+
+    with open(path) as f:
+        assert f.read() == "a\nb\nc\n"
+    os.unlink(path)
+    print("  null edit range warned: ok")
+
+
+def test_null_edit_partial_batch():
+    """A batch with one real edit and one null edit: real applies, null warns."""
+    path = make_file("a\nb\nc\n")
+    out = hs.hashline_read(path)
+    lines = out.split("\n")
+    ref1 = lines[0].split("|")[0]
+    ref2 = lines[1].split("|")[0]
+
+    edits = json.dumps([
+        {"type": "replace", "start": ref1, "content": "a"},  # null edit
+        {"type": "replace", "start": ref2, "content": "B"},  # real edit
+    ])
+    result = hs.hashline_edit(path, edits)
+    assert result.startswith("ok"), f"Expected ok, got: {result}"
+    assert "1 edit(s) applied" in result
+    assert "null edit" in result
+
+    with open(path) as f:
+        assert f.read() == "a\nB\nc\n"
+    os.unlink(path)
+    print("  null edit partial batch: ok")
+
+
 if __name__ == "__main__":
     print("Running hashline tests...")
     test_hash_determinism()
@@ -189,4 +273,8 @@ if __name__ == "__main__":
     test_edit_delete()
     test_stale_hash_rejected()
     test_multiple_edits_bottom_up()
+    test_insert_blank_line()
+    test_null_edit_warned()
+    test_null_edit_range_warned()
+    test_null_edit_partial_batch()
     print("\nAll tests passed!")
