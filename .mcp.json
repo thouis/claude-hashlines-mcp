@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "hashline": {
+      "type": "stdio",
+      "command": "/Users/thouis/better_edits/.venv/bin/python3",
+      "args": ["/Users/thouis/better_edits/hashline_server.py"]
+    }
+  }
+}
